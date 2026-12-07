@@ -20,7 +20,7 @@ function s.initial_effect(c)
     --Draw
     local e2=Effect.CreateEffect(c)
     e2:SetDescription(aux.Stringid(id,1))
-    e2:SetCategory(CATEGORY_DRAW)
+    e2:SetCategory(CATEGORY_DRAW|CATEGORY_HANDES)
     e2:SetType(EFFECT_TYPE_IGNITION)
     e2:SetRange(LOCATION_FZONE)
     e2:SetCondition(s.condition2)
@@ -29,8 +29,6 @@ function s.initial_effect(c)
     e2:SetOperation(s.operation2)
     e2:SetCountLimit(1,{id,1})
     c:RegisterEffect(e2)
-    Duel.AddCustomActivityCounter(id,ACTIVITY_SUMMON,s.counterfilter)
-    Duel.AddCustomActivityCounter(id,ACTIVITY_SPSUMMON,s.counterfilter)
 end
 s.listed_attributes={ATTRIBUTE_EARTH}
 function s.counterfilter(c)
@@ -64,12 +62,11 @@ function s.condition2(e,tp,eg,ep,ev,re,r,rp)
 end
 function s.cost2(e,tp,eg,ep,ev,re,r,rp,chk)
     if chk==0 then
-        return Duel.GetCustomActivityCount(id,tp,ACTIVITY_SUMMON)+Duel.GetCustomActivityCount(id,tp,ACTIVITY_SPSUMMON)==0
-           and Duel.IsExistingMatchingCard(s.filter2,tp,LOCATION_HAND+LOCATION_MZONE,0,1,nil)
+        return Duel.IsExistingMatchingCard(s.filter2,tp,LOCATION_HAND|LOCATION_MZONE,0,1,nil)
            and Duel.CheckLPCost(tp,1000)
     end
     Duel.Hint(HINT_SELECTMSG,tp,HINTMSG_TOGRAVE)
-    local g=Duel.SelectMatchingCard(tp,s.filter2,tp,LOCATION_HAND+LOCATION_MZONE,0,1,1,nil)
+    local g=Duel.SelectMatchingCard(tp,s.filter2,tp,LOCATION_HAND|LOCATION_MZONE,0,1,1,nil)
     Duel.SendtoGrave(g,REASON_COST)
 
     local options={}
@@ -82,19 +79,6 @@ function s.cost2(e,tp,eg,ep,ev,re,r,rp,chk)
     local pay=Duel.AnnounceNumber(tp,table.unpack(options))
     Duel.PayLPCost(tp,pay)
     e:SetLabel(pay/1000)
-
-    local e1=Effect.CreateEffect(e:GetHandler())
-    e1:SetType(EFFECT_TYPE_FIELD)
-    e1:SetProperty(EFFECT_FLAG_PLAYER_TARGET+EFFECT_FLAG_OATH)
-    e1:SetCode(EFFECT_CANNOT_SPECIAL_SUMMON)
-    e1:SetTargetRange(1,0)
-    e1:SetTarget(s.target2_1)
-    e1:SetReset(RESET_PHASE+PHASE_END)
-    Duel.RegisterEffect(e1,tp)
-    local e2=e1:Clone()
-    e2:SetCode(EFFECT_CANNOT_SUMMON)
-    Duel.RegisterEffect(e2,tp)
-    aux.RegisterClientHint(e:GetHandler(),nil,tp,1,0,aux.Stringid(id,3),nil)
 end
 function s.target2(e,tp,eg,ep,ev,re,r,rp,chk)
     if chk==0 then return Duel.IsPlayerCanDraw(tp,1) end
@@ -102,8 +86,21 @@ function s.target2(e,tp,eg,ep,ev,re,r,rp,chk)
     Duel.SetTargetPlayer(tp)
     Duel.SetTargetParam(dc)
     Duel.SetOperationInfo(0,CATEGORY_DRAW,nil,0,tp,dc)
+    Duel.SetPossibleOperationInfo(0,CATEGORY_HANDES,nil,0,tp,dc)
 end
 function s.operation2(e,tp,eg,ep,ev,re,r,rp)
+    -- Cannot Special Summon from the Extra Deck, except EARTH monsters
+    local e1=Effect.CreateEffect(e:GetHandler())
+    e1:SetDescription(aux.Stringid(id,3))
+    e1:SetType(EFFECT_TYPE_FIELD)
+    e1:SetProperty(EFFECT_FLAG_PLAYER_TARGET|EFFECT_FLAG_CLIENT_HINT)
+    e1:SetRange(LOCATION_FZONE)
+    e1:SetTargetRange(1,0)
+    e1:SetCode(EFFECT_CANNOT_SPECIAL_SUMMON)
+    e1:SetTarget(s.target2_1)
+    e1:SetReset(RESET_PHASE|PHASE_END)
+    Duel.RegisterEffect(e1,tp)
+
     local p,d=Duel.GetChainInfo(0,CHAININFO_TARGET_PLAYER,CHAININFO_TARGET_PARAM)
     Duel.Draw(p,d,REASON_EFFECT)
     if Duel.GetLP(tp)<Duel.GetLP(1-tp) then
@@ -112,5 +109,5 @@ function s.operation2(e,tp,eg,ep,ev,re,r,rp)
     end
 end
 function s.target2_1(e,c)
-    return not c:IsAttribute(ATTRIBUTE_EARTH)
+    return c:IsLocation(LOCATION_EXTRA) and not c:IsAttribute(ATTRIBUTE_EARTH)
 end
